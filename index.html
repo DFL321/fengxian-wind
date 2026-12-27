@@ -768,10 +768,19 @@ function showMusic(on){
  musicButton.setAttribute('aria-pressed',String(on));
  musicButton.setAttribute('aria-label',musicButton.title=on?'暂停音乐':'播放音乐');
 }
+// 进入页面就尝试自动播放；若被浏览器拦截，则在第一次轻触/点击/滚轮/按键时立刻开始，无需先点音乐按钮。
+let userPaused=false,bgmStarted=false;
+const bgmGestures=['pointerdown','click','keydown','touchstart','wheel'];
+function disarmBgm(){bgmGestures.forEach(t=>window.removeEventListener(t,startBgm,true))}
+async function playBgm(){if(!sound.paused)return true;try{await sound.play();return true}catch(e){return false}}
+async function startBgm(){if(bgmStarted||userPaused)return;bgmStarted=true;disarmBgm();await playBgm()}
 musicButton.onclick=async()=>{
- if(!sound.paused){sound.pause();return}
+ if(!sound.paused){userPaused=true;sound.pause();return}
+ userPaused=false;bgmStarted=true;disarmBgm();
  try{await sound.play()}catch(e){showMusic(false);if(e.name!=='AbortError')message('请用系统浏览器打开后再播放音乐')}
 };
+bgmGestures.forEach(t=>window.addEventListener(t,startBgm,true));
+setTimeout(()=>{playBgm().then(ok=>{if(ok){bgmStarted=true;disarmBgm()}})},120);
 sound.addEventListener('playing',()=>showMusic(true));
 sound.addEventListener('pause',()=>showMusic(false));
 window.addEventListener('pagehide',()=>sound.pause());
